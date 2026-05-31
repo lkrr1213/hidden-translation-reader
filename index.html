@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>英文文章精读辅助</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #667085;
+      --line: #d7dde8;
+      --accent: #276ef1;
+      --accent-dark: #1d55c7;
+      --danger: #c0392b;
+      --danger-bg: #fff0ed;
+      --mask: #d9dee7;
+      --highlight: #fff2a8;
+      --shadow: 0 10px 30px rgba(31, 41, 55, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      line-height: 1.6;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 9px 14px;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    button:hover {
+      background: var(--accent-dark);
+      box-shadow: 0 5px 14px rgba(39, 110, 241, 0.22);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.secondary {
+      color: var(--text);
+      background: #e9edf5;
+    }
+
+    button.secondary:hover {
+      background: #dfe5f0;
+      box-shadow: none;
+    }
+
+    button.danger {
+      color: var(--danger);
+      background: var(--danger-bg);
+    }
+
+    button.danger:hover {
+      background: #ffe0da;
+      box-shadow: none;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 22px;
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0;
+    }
+
+    .title-block p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .floating-highlight {
+      position: fixed;
+      z-index: 1000;
+      display: none;
+      min-width: 58px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      color: #fff;
+      background: var(--accent);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.24);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .floating-highlight:hover {
+      background: var(--accent-dark);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.3);
+    }
+
+    .import-section {
+      padding: 18px 22px 0;
+    }
+
+    .import-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 260px;
+      gap: 16px;
+      padding: 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .paste-box label,
+    .file-box label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #sourceText {
+      width: 100%;
+      min-height: 150px;
+      resize: vertical;
+      padding: 12px;
+      color: var(--text);
+      background: #fbfcff;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      outline: none;
+    }
+
+    #sourceText:focus,
+    .vocab-note:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(39, 110, 241, 0.12);
+    }
+
+    .file-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .file-box input {
+      width: 100%;
+      padding: 10px;
+      background: #fbfcff;
+      border: 1px dashed #aab4c4;
+      border-radius: 7px;
+    }
+
+    .import-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-line {
+      min-height: 22px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 18px;
+      padding: 18px 22px 28px;
+      align-items: start;
+    }
+
+    .reading-area,
+    .vocab-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .reading-area {
+      min-height: 360px;
+      padding: 18px;
+    }
+
+    .reading-head,
+    .vocab-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .reading-head h2,
+    .vocab-head h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .counter {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .sentence-card {
+      padding: 16px 0;
+      border-bottom: 1px solid #edf0f6;
+    }
+
+    .sentence-card:last-child {
+      border-bottom: 0;
+    }
+
+    .sentence-index {
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .english-text {
+      font-size: 19px;
+      line-height: 1.85;
+      user-select: text;
+      overflow-wrap: anywhere;
+    }
+
+    mark.reader-highlight {
+      padding: 2px 0;
+      background: var(--highlight);
+      border-radius: 3px;
+    }
+
+    .translation {
+      margin-top: 10px;
+      min-height: 44px;
+      padding: 10px 12px;
+      color: #344054;
+      background: #f3f6fb;
+      border: 1px solid #e3e8f2;
+      border-radius: 7px;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+
+    .translation.hidden {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      color: #6b7280;
+      background: repeating-linear-gradient(
+        135deg,
+        var(--mask),
+        var(--mask) 10px,
+        #cfd6e2 10px,
+        #cfd6e2 20px
+      );
+      border-color: #cbd3df;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .empty-state {
+      display: grid;
+      place-items: center;
+      min-height: 260px;
+      color: var(--muted);
+      text-align: center;
+      border: 1px dashed #c5cedc;
+      border-radius: 8px;
+      background: #fbfcff;
+    }
+
+    .vocab-panel {
+      position: sticky;
+      top: 82px;
+      max-height: calc(100vh - 104px);
+      padding: 16px;
+      overflow: auto;
+    }
+
+    .vocab-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .vocab-item {
+      padding: 12px;
+      border: 1px solid #e0e5ef;
+      border-radius: 8px;
+      background: #fbfcff;
+    }
+
+    .vocab-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .vocab-term {
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .vocab-count {
+      flex: 0 0 auto;
+      padding: 2px 8px;
+      color: #1652bd;
+      background: #eaf1ff;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .source-sentence {
+      margin: 7px 0 9px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .vocab-head-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    button.compact {
+      padding: 7px 10px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .vocab-note {
+      width: 100%;
+      min-height: 68px;
+      resize: vertical;
+      padding: 9px;
+      color: var(--text);
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      outline: none;
+    }
+
+    .vocab-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+
+    .vocab-actions button {
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+
+    .table-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      background: rgba(15, 23, 42, 0.48);
+    }
+
+    .table-modal[hidden] {
+      display: none;
+    }
+
+    .modal-dialog {
+      width: min(90vw, 1200px);
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcff;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .modal-body {
+      min-height: 260px;
+      padding: 0;
+      overflow: auto;
+    }
+
+    .modal-body .empty-state {
+      margin: 14px;
+    }
+
+    .vocab-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+
+    .vocab-table th,
+    .vocab-table td {
+      padding: 8px 9px;
+      border: 1px solid #e2e7f0;
+      vertical-align: top;
+      line-height: 1.45;
+    }
+
+    .vocab-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      color: #344054;
+      background: #eef3fb;
+      font-weight: 800;
+      text-align: left;
+    }
+
+    .col-index {
+      width: 56px;
+    }
+
+    .col-term {
+      width: 14%;
+    }
+
+    .col-count {
+      width: 82px;
+    }
+
+    .col-note {
+      width: 20%;
+    }
+
+    .table-term {
+      font-size: 14px;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+
+    .table-sentence {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .table-note {
+      width: 100%;
+      min-height: 54px;
+      resize: vertical;
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      outline: none;
+      background: #fff;
+    }
+
+    .table-note:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(39, 110, 241, 0.12);
+    }
+
+    @media (max-width: 1060px) {
+      .layout,
+      .import-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .vocab-panel {
+        position: static;
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .app-header {
+        position: static;
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 14px;
+      }
+
+      .toolbar {
+        justify-content: flex-start;
+      }
+
+      .import-section,
+      .layout {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      button {
+        width: 100%;
+      }
+
+      .toolbar,
+      .import-actions {
+        width: 100%;
+      }
+
+      .reading-head,
+      .vocab-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .vocab-head-actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .table-modal {
+        padding: 12px;
+      }
+
+      .modal-dialog {
+        width: 96vw;
+        max-height: 90vh;
+      }
+
+      .english-text {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="title-block">
+      <h1>英文文章精读辅助</h1>
+      <p>中文默认遮罩，选中英文后可高亮并记录生词/短语。</p>
+    </div>
+    <div class="toolbar">
+      <button id="showAllBtn" type="button" class="secondary">全部显示中文</button>
+      <button id="hideAllBtn" type="button" class="secondary">全部隐藏中文</button>
+      <button id="clearBtn" type="button" class="danger">清空当前数据</button>
+    </div>
+  </header>
+
+  <button id="floatingHighlightBtn" class="floating-highlight" type="button">高亮</button>
+
+  <section class="import-section" aria-label="文本导入">
+    <div class="import-panel">
+      <div class="paste-box">
+        <label for="sourceText">粘贴中英对照文本</label>
+        <textarea id="sourceText" placeholder="英文句子一&#10;中文翻译一&#10;英文句子二&#10;中文翻译二"></textarea>
+      </div>
+      <div class="file-box">
+        <div>
+          <label for="fileInput">上传 .txt 文件</label>
+          <input id="fileInput" type="file" accept=".txt,text/plain">
+        </div>
+        <div>
+          <div class="import-actions">
+            <button id="generateBtn" type="button">生成阅读页面</button>
+          </div>
+          <div id="statusLine" class="status-line" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="layout">
+    <section class="reading-area" aria-label="英文阅读区">
+      <div class="reading-head">
+        <h2>阅读区</h2>
+        <div id="sentenceCounter" class="counter">0 组内容</div>
+      </div>
+      <div id="readingList"></div>
+    </section>
+
+    <aside class="vocab-panel" aria-label="生词和短语列表">
+      <div class="vocab-head">
+        <h2>生词/短语列表</h2>
+        <div class="vocab-head-actions">
+          <div id="vocabCounter" class="counter">0 条</div>
+          <button id="tableViewBtn" type="button" class="secondary compact">表格视图</button>
+        </div>
+      </div>
+      <div id="vocabList" class="vocab-list"></div>
+    </aside>
+  </main>
+
+  <section id="tableModal" class="table-modal" hidden aria-label="生词表格视图">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="tableModalTitle">
+      <div class="modal-head">
+        <h2 id="tableModalTitle">生词/短语表格</h2>
+        <button id="closeTableBtn" type="button" class="secondary compact">关闭</button>
+      </div>
+      <div id="vocabTableContent" class="modal-body"></div>
+    </div>
+  </section>
+
+  <script>
+    const STORAGE_KEY = "englishReadingAssistant.v1";
+
+    const sourceText = document.getElementById("sourceText");
+    const fileInput = document.getElementById("fileInput");
+    const generateBtn = document.getElementById("generateBtn");
+    const floatingHighlightBtn = document.getElementById("floatingHighlightBtn");
+    const showAllBtn = document.getElementById("showAllBtn");
+    const hideAllBtn = document.getElementById("hideAllBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const tableViewBtn = document.getElementById("tableViewBtn");
+    const tableModal = document.getElementById("tableModal");
+    const closeTableBtn = document.getElementById("closeTableBtn");
+    const vocabTableContent = document.getElementById("vocabTableContent");
+    const readingList = document.getElementById("readingList");
+    const vocabList = document.getElementById("vocabList");
+    const statusLine = document.getElementById("statusLine");
+    const sentenceCounter = document.getElementById("sentenceCounter");
+    const vocabCounter = document.getElementById("vocabCounter");
+
+    let state = createEmptyState();
+    let savedSelection = null;
+    let toolbarUpdateTimer = 0;
+
+    function createEmptyState() {
+      return {
+        rawText: "",
+        pairs: [],
+        vocab: {}
+      };
+    }
+
+    function makeId(prefix) {
+      return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+    }
+
+    function hasChinese(text) {
+      return /[\u3400-\u9fff]/.test(text);
+    }
+
+    function hasEnglish(text) {
+      return /[A-Za-z]/.test(text);
+    }
+
+    function shouldSplitInlineEnglishChinese(line) {
+      const firstChineseIndex = line.search(/[\u3400-\u9fff]/);
+      if (firstChineseIndex <= 0) return false;
+
+      const englishPart = line.slice(0, firstChineseIndex).trim();
+      if (!hasEnglish(englishPart)) return false;
+
+      // Avoid treating Chinese translations that merely start with acronyms as inline bilingual lines.
+      const englishWords = englishPart.match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g) || [];
+      const looksLikeSentence = englishWords.length >= 3 || englishPart.length >= 18 || /[.!?]["'’”)]*$/.test(englishPart);
+      return looksLikeSentence;
+    }
+
+    function joinEnglishFragments(left, right) {
+      const first = (left || "").trim();
+      const second = (right || "").trim();
+      if (!first) return second;
+      if (!second) return first;
+      if (/^['"’”.,;:!?)]/.test(second)) return first + second;
+      if (/[-–—]$/.test(first)) return first + second;
+      return first + " " + second;
+    }
+
+    function appendChineseToPreviousPair(pairs, line) {
+      const previous = pairs[pairs.length - 1];
+      if (!previous || !previous.chinese || previous.chinese === "无翻译") return false;
+      previous.chinese += line.trim();
+      return true;
+    }
+
+    function normalizeTerm(text) {
+      return text.trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function parseTextToPairs(text) {
+      const lines = text
+        .replace(/\r\n/g, "\n")
+        .replace(/\r/g, "\n")
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean);
+
+      const pairs = [];
+      let pendingEnglish = "";
+
+      lines.forEach(line => {
+        const lineHasChinese = hasChinese(line);
+
+        if (lineHasChinese && shouldSplitInlineEnglishChinese(line)) {
+          const firstChineseIndex = line.search(/[\u3400-\u9fff]/);
+          const english = joinEnglishFragments(pendingEnglish, line.slice(0, firstChineseIndex));
+          const chinese = line.slice(firstChineseIndex).trim();
+          pairs.push(createPair(english || line, chinese || "无翻译"));
+          pendingEnglish = "";
+          return;
+        }
+
+        if (lineHasChinese) {
+          if (pendingEnglish) {
+            pairs.push(createPair(pendingEnglish, line));
+            pendingEnglish = "";
+          } else if (!appendChineseToPreviousPair(pairs, line)) {
+            pairs.push(createPair("", line));
+          }
+          return;
+        }
+
+        pendingEnglish = joinEnglishFragments(pendingEnglish, line);
+      });
+
+      if (pendingEnglish) {
+        pairs.push(createPair(pendingEnglish, ""));
+      }
+
+      return pairs;
+    }
+
+    function createPair(english, chinese) {
+      return {
+        id: makeId("sentence"),
+        english,
+        chinese: chinese || "无翻译",
+        chineseVisible: false,
+        highlights: []
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return createEmptyState();
+        const parsed = JSON.parse(saved);
+        if (!parsed || !Array.isArray(parsed.pairs)) return createEmptyState();
+
+        parsed.pairs = parsed.pairs.map(pair => ({
+          id: pair.id || makeId("sentence"),
+          english: pair.english || "",
+          chinese: pair.chinese || "无翻译",
+          chineseVisible: Boolean(pair.chineseVisible),
+          highlights: Array.isArray(pair.highlights) ? pair.highlights : []
+        }));
+        parsed.vocab = parsed.vocab && typeof parsed.vocab === "object" ? parsed.vocab : {};
+        parsed.rawText = parsed.rawText || "";
+        return parsed;
+      } catch (error) {
+        console.warn("无法读取本地保存数据：", error);
+        return createEmptyState();
+      }
+    }
+
+    function render() {
+      sourceText.value = state.rawText || "";
+      renderReadingList();
+      renderVocabList();
+      if (!tableModal.hidden) renderVocabTable();
+      sentenceCounter.textContent = state.pairs.length + " 组内容";
+      const vocabCount = Object.keys(state.vocab).length;
+      vocabCounter.textContent = vocabCount + " 条";
+    }
+
+    function renderReadingList() {
+      if (!state.pairs.length) {
+        readingList.innerHTML = '<div class="empty-state">导入文本后，这里会显示英文阅读内容。</div>';
+        return;
+      }
+
+      readingList.innerHTML = state.pairs.map((pair, index) => {
+        const translationClass = pair.chineseVisible ? "translation" : "translation hidden";
+        const translationText = pair.chineseVisible ? escapeHtml(pair.chinese) : "点击显示中文";
+        return `
+          <article class="sentence-card" data-sentence-id="${escapeHtml(pair.id)}">
+            <div class="sentence-index">Sentence ${index + 1}</div>
+            <div class="english-text" data-sentence-id="${escapeHtml(pair.id)}">${renderEnglishWithHighlights(pair)}</div>
+            <div class="${translationClass}" data-translation-id="${escapeHtml(pair.id)}" role="button" tabindex="0">${translationText}</div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderEnglishWithHighlights(pair) {
+      const text = pair.english || "";
+      const validHighlights = pair.highlights
+        .filter(item => Number.isInteger(item.start) && Number.isInteger(item.end) && item.start < item.end)
+        .filter(item => item.start >= 0 && item.end <= text.length)
+        .sort((a, b) => a.start - b.start || a.end - b.end);
+
+      let cursor = 0;
+      let html = "";
+
+      validHighlights.forEach(highlight => {
+        if (highlight.end <= cursor) return;
+        const start = Math.max(highlight.start, cursor);
+        const end = highlight.end;
+        html += escapeHtml(text.slice(cursor, start));
+        html += '<mark class="reader-highlight">' + escapeHtml(text.slice(start, end)) + '</mark>';
+        cursor = end;
+      });
+
+      html += escapeHtml(text.slice(cursor));
+      return html || '<span style="color:#98a2b3;">无英文内容</span>';
+    }
+
+    function getVocabEntries() {
+      return Object.values(state.vocab).sort((a, b) => a.term.localeCompare(b.term));
+    }
+
+    function getEntrySentences(entry) {
+      return Array.isArray(entry.sentences) && entry.sentences.length
+        ? entry.sentences
+        : [entry.sentence || ""];
+    }
+
+    function renderVocabList() {
+      const entries = getVocabEntries();
+
+      if (!entries.length) {
+        vocabList.innerHTML = '<div class="empty-state">选中英文单词或短语后点击高亮，记录会出现在这里。</div>';
+        return;
+      }
+
+      vocabList.innerHTML = entries.map(entry => {
+        const sentences = getEntrySentences(entry);
+        const sentenceText = sentences.map(sentence => escapeHtml(sentence)).join("<br>");
+        return `
+          <section class="vocab-item" data-vocab-key="${escapeHtml(entry.normalized)}">
+            <div class="vocab-top">
+              <div class="vocab-term">${escapeHtml(entry.term)}</div>
+              <div class="vocab-count">x${entry.count || 1}</div>
+            </div>
+            <div class="source-sentence">${sentenceText}</div>
+            <textarea class="vocab-note" data-note-key="${escapeHtml(entry.normalized)}" placeholder="备注：词义、用法、例句等">${escapeHtml(entry.note || "")}</textarea>
+            <div class="vocab-actions">
+              <button type="button" class="danger" data-delete-key="${escapeHtml(entry.normalized)}">删除</button>
+            </div>
+          </section>
+        `;
+      }).join("");
+    }
+
+    function renderVocabTable() {
+      const entries = getVocabEntries();
+
+      if (!entries.length) {
+        vocabTableContent.innerHTML = '<div class="empty-state">暂无生词/短语</div>';
+        return;
+      }
+
+      const rows = entries.map((entry, index) => {
+        const sentences = getEntrySentences(entry)
+          .map(sentence => `<div class="table-sentence">${escapeHtml(sentence)}</div>`)
+          .join("");
+
+        return `
+          <tr>
+            <td>${index + 1}</td>
+            <td><div class="table-term">${escapeHtml(entry.term)}</div></td>
+            <td>${sentences}</td>
+            <td>
+              <textarea class="table-note" data-table-note-key="${escapeHtml(entry.normalized)}" placeholder="备注">${escapeHtml(entry.note || "")}</textarea>
+            </td>
+            <td>x${entry.count || 1}</td>
+          </tr>
+        `;
+      }).join("");
+
+      vocabTableContent.innerHTML = `
+        <table class="vocab-table">
+          <colgroup>
+            <col class="col-index">
+            <col class="col-term">
+            <col>
+            <col class="col-note">
+            <col class="col-count">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>序号</th>
+              <th>单词/短语</th>
+              <th>所在句子</th>
+              <th>用户备注</th>
+              <th>出现次数</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function updateVocabNote(normalized, note) {
+      if (!normalized || !state.vocab[normalized]) return;
+      state.vocab[normalized].note = note;
+      saveState();
+
+      const cardNote = Array.from(vocabList.querySelectorAll("[data-note-key]"))
+        .find(item => item.dataset.noteKey === normalized);
+      if (cardNote && cardNote.value !== note) cardNote.value = note;
+
+      const tableNote = Array.from(vocabTableContent.querySelectorAll("[data-table-note-key]"))
+        .find(item => item.dataset.tableNoteKey === normalized);
+      if (tableNote && tableNote.value !== note) tableNote.value = note;
+    }
+
+    function openVocabTable() {
+      renderVocabTable();
+      tableModal.hidden = false;
+      hideFloatingHighlight();
+    }
+
+    function closeVocabTable() {
+      tableModal.hidden = true;
+    }
+
+    function setStatus(message) {
+      statusLine.textContent = message;
+    }
+
+    function getPairById(id) {
+      return state.pairs.find(pair => pair.id === id);
+    }
+
+    function findEnglishContainer(node) {
+      if (!node) return null;
+      const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+      return element ? element.closest(".english-text") : null;
+    }
+
+    function readSelection() {
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+
+      const range = selection.getRangeAt(0);
+      const startContainer = findEnglishContainer(range.startContainer);
+      const endContainer = findEnglishContainer(range.endContainer);
+
+      if (!startContainer || !endContainer || startContainer !== endContainer) return null;
+
+      const pairId = startContainer.dataset.sentenceId;
+      const pair = getPairById(pairId);
+      if (!pair) return null;
+
+      const beforeRange = document.createRange();
+      beforeRange.selectNodeContents(startContainer);
+      beforeRange.setEnd(range.startContainer, range.startOffset);
+
+      const selectedRange = document.createRange();
+      selectedRange.selectNodeContents(startContainer);
+      selectedRange.setEnd(range.endContainer, range.endOffset);
+
+      let start = beforeRange.toString().length;
+      let end = selectedRange.toString().length;
+      let selectedText = pair.english.slice(start, end);
+
+      const leadingSpaces = selectedText.match(/^\s*/)[0].length;
+      const trailingSpaces = selectedText.match(/\s*$/)[0].length;
+      start += leadingSpaces;
+      end -= trailingSpaces;
+      selectedText = pair.english.slice(start, end);
+
+      if (!selectedText.trim()) return null;
+
+      return {
+        pairId,
+        sentence: pair.english,
+        text: selectedText,
+        start,
+        end,
+        range
+      };
+    }
+
+    function hideFloatingHighlight() {
+      floatingHighlightBtn.style.display = "none";
+    }
+
+    function showFloatingHighlight(selectionInfo) {
+      if (!selectionInfo || !selectionInfo.range) {
+        hideFloatingHighlight();
+        return;
+      }
+
+      let rect = selectionInfo.range.getBoundingClientRect();
+      if ((!rect || (!rect.width && !rect.height)) && selectionInfo.range.getClientRects().length) {
+        rect = selectionInfo.range.getClientRects()[0];
+      }
+
+      if (!rect || (!rect.width && !rect.height)) {
+        hideFloatingHighlight();
+        return;
+      }
+
+      floatingHighlightBtn.style.display = "block";
+      floatingHighlightBtn.style.visibility = "hidden";
+
+      const gap = 8;
+      const buttonWidth = floatingHighlightBtn.offsetWidth;
+      const buttonHeight = floatingHighlightBtn.offsetHeight;
+      const maxLeft = window.innerWidth - buttonWidth - gap;
+      const maxTop = window.innerHeight - buttonHeight - gap;
+      let left = rect.right - buttonWidth;
+      let top = rect.bottom + gap;
+
+      left = Math.min(Math.max(gap, left), Math.max(gap, maxLeft));
+      top = Math.min(Math.max(gap, top), Math.max(gap, maxTop));
+
+      floatingHighlightBtn.style.left = left + "px";
+      floatingHighlightBtn.style.top = top + "px";
+      floatingHighlightBtn.style.visibility = "visible";
+    }
+
+    function updateFloatingHighlight() {
+      const selectionInfo = readSelection();
+      if (!selectionInfo) {
+        hideFloatingHighlight();
+        return;
+      }
+
+      savedSelection = selectionInfo;
+      showFloatingHighlight(selectionInfo);
+    }
+
+    function scheduleFloatingHighlightUpdate() {
+      window.clearTimeout(toolbarUpdateTimer);
+      toolbarUpdateTimer = window.setTimeout(updateFloatingHighlight, 0);
+    }
+
+    function addHighlightFromSelection() {
+      const selectionInfo = readSelection() || savedSelection;
+      if (!selectionInfo) {
+        setStatus("请先在英文句子中选中一个单词或短语。");
+        return;
+      }
+
+      const pair = getPairById(selectionInfo.pairId);
+      if (!pair) {
+        setStatus("当前选区已失效，请重新选择英文内容。");
+        return;
+      }
+
+      const term = selectionInfo.text.trim().replace(/\s+/g, " ");
+      const normalized = normalizeTerm(term);
+      const alreadyHighlighted = pair.highlights.some(item => item.start === selectionInfo.start && item.end === selectionInfo.end);
+
+      if (!alreadyHighlighted) {
+        pair.highlights.push({
+          id: makeId("highlight"),
+          text: term,
+          start: selectionInfo.start,
+          end: selectionInfo.end
+        });
+      }
+
+      if (!state.vocab[normalized]) {
+        state.vocab[normalized] = {
+          normalized,
+          term,
+          count: 0,
+          note: "",
+          sentences: []
+        };
+      }
+
+      const entry = state.vocab[normalized];
+      entry.count = (entry.count || 0) + 1;
+      if (!Array.isArray(entry.sentences)) entry.sentences = [];
+      if (!entry.sentences.includes(pair.english)) entry.sentences.push(pair.english);
+
+      saveState();
+      render();
+      setStatus("已高亮并加入生词/短语列表：" + term);
+      window.getSelection().removeAllRanges();
+      savedSelection = null;
+      hideFloatingHighlight();
+    }
+
+    function removeVocabEntry(normalized) {
+      delete state.vocab[normalized];
+      state.pairs.forEach(pair => {
+        pair.highlights = pair.highlights.filter(item => normalizeTerm(item.text || pair.english.slice(item.start, item.end)) !== normalized);
+      });
+      saveState();
+      render();
+      setStatus("已删除该生词/短语记录。");
+    }
+
+    generateBtn.addEventListener("click", () => {
+      const text = sourceText.value.trim();
+      if (!text) {
+        setStatus("请先粘贴文本或上传 .txt 文件。");
+        return;
+      }
+
+      const pairs = parseTextToPairs(text);
+      state = {
+        rawText: text,
+        pairs,
+        vocab: {}
+      };
+      saveState();
+      render();
+      setStatus("已生成 " + pairs.length + " 组内容。");
+    });
+
+    fileInput.addEventListener("change", event => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        sourceText.value = String(reader.result || "");
+        setStatus("已读取文件：" + file.name);
+      };
+      reader.onerror = () => {
+        setStatus("文件读取失败，请重试。");
+      };
+      reader.readAsText(file, "UTF-8");
+    });
+
+    floatingHighlightBtn.addEventListener("mousedown", event => {
+      event.preventDefault();
+    });
+
+    floatingHighlightBtn.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      addHighlightFromSelection();
+    });
+
+    tableViewBtn.addEventListener("click", openVocabTable);
+
+    closeTableBtn.addEventListener("click", closeVocabTable);
+
+    tableModal.addEventListener("click", event => {
+      if (event.target === tableModal) closeVocabTable();
+    });
+
+    vocabTableContent.addEventListener("input", event => {
+      const noteKey = event.target.dataset.tableNoteKey;
+      if (!noteKey) return;
+      updateVocabNote(noteKey, event.target.value);
+    });
+
+    showAllBtn.addEventListener("click", () => {
+      state.pairs.forEach(pair => {
+        pair.chineseVisible = true;
+      });
+      saveState();
+      render();
+      setStatus("已显示全部中文。");
+    });
+
+    hideAllBtn.addEventListener("click", () => {
+      state.pairs.forEach(pair => {
+        pair.chineseVisible = false;
+      });
+      saveState();
+      render();
+      setStatus("已隐藏全部中文。");
+    });
+
+    clearBtn.addEventListener("click", () => {
+      const confirmed = confirm("确定要清空当前文章、生词、备注和高亮吗？");
+      if (!confirmed) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = createEmptyState();
+      savedSelection = null;
+      hideFloatingHighlight();
+      fileInput.value = "";
+      render();
+      setStatus("当前数据已清空。");
+    });
+
+    readingList.addEventListener("click", event => {
+      const translation = event.target.closest("[data-translation-id]");
+      if (!translation) return;
+      const pair = getPairById(translation.dataset.translationId);
+      if (!pair) return;
+      pair.chineseVisible = !pair.chineseVisible;
+      saveState();
+      render();
+    });
+
+    readingList.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const translation = event.target.closest("[data-translation-id]");
+      if (!translation) return;
+      event.preventDefault();
+      const pair = getPairById(translation.dataset.translationId);
+      if (!pair) return;
+      pair.chineseVisible = !pair.chineseVisible;
+      saveState();
+      render();
+    });
+
+    vocabList.addEventListener("input", event => {
+      const noteKey = event.target.dataset.noteKey;
+      if (!noteKey) return;
+      updateVocabNote(noteKey, event.target.value);
+    });
+
+    vocabList.addEventListener("click", event => {
+      const deleteKey = event.target.dataset.deleteKey;
+      if (!deleteKey) return;
+      removeVocabEntry(deleteKey);
+    });
+
+    document.addEventListener("selectionchange", () => {
+      scheduleFloatingHighlightUpdate();
+    });
+
+    document.addEventListener("mousedown", event => {
+      if (event.target === floatingHighlightBtn) return;
+      if (!event.target.closest(".english-text")) hideFloatingHighlight();
+    });
+
+    document.addEventListener("keyup", () => {
+      scheduleFloatingHighlightUpdate();
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !tableModal.hidden) closeVocabTable();
+    });
+
+    window.addEventListener("scroll", () => {
+      hideFloatingHighlight();
+    }, true);
+
+    window.addEventListener("resize", () => {
+      hideFloatingHighlight();
+    });
+
+    state = loadState();
+    render();
+    if (state.pairs.length) {
+      setStatus("已恢复上一次的阅读状态。");
+    }
+  </script>
+</body>
+</html>
